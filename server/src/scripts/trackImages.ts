@@ -49,7 +49,7 @@ function toSvg(coords: [number, number][]): string {
   return [
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}">`,
     `<!-- Tracciato: github.com/bacinger/f1-circuits (MIT) -->`,
-    `<path d="${d} Z" fill="none" stroke="#e4e4e7" stroke-width="14" stroke-linejoin="round" stroke-linecap="round"/>`,
+    `<path d="${d} Z" fill="none" stroke="#ffffff" stroke-width="16" stroke-linejoin="round" stroke-linecap="round"/>`,
     `</svg>`,
     "",
   ].join("\n");

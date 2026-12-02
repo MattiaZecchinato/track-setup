@@ -1,7 +1,6 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useParams } from "react-router-dom";
-import DlcBadge from "../components/DlcBadge";
 import QueryStatus from "../components/QueryStatus";
 import TrackImage from "../components/TrackImage";
 import CarSelect from "../components/track/CarSelect";
@@ -40,62 +39,69 @@ export default function TrackDetailPage() {
 
   return (
     <>
-      <Link to="/circuiti" className="text-sm text-zinc-400 hover:text-zinc-200">
-        ← Circuiti
+      <Link to="/circuiti" className="text-sm text-mist hover:text-white">
+        ← Tutti i circuiti
       </Link>
 
-      <header className="mt-2 grid gap-6 md:grid-cols-[1fr_320px]">
+      <header className="mt-6 grid items-center gap-10 lg:grid-cols-[1.3fr_1fr]">
         <div>
-          <div className="flex items-center gap-3">
-            <h1 className="text-2xl font-semibold">{track.data.name}</h1>
-            {track.data.dlcPack && <DlcBadge pack={track.data.dlcPack} />}
-          </div>
-          <p className="text-zinc-400">
-            {countryName(track.data.country)}
-            {layout?.lengthM != null && ` · ${formatKm(layout.lengthM)}`}
-          </p>
-
-          <div className="mt-4 flex flex-wrap items-end gap-4">
-            {track.data.layouts.length > 1 && (
-              <label className="grid gap-1 text-sm">
-                <span className="text-zinc-400">Layout</span>
-                <select
-                  value={layout?.id}
-                  onChange={(e) => setLayoutId(Number(e.target.value))}
-                  className="rounded border border-zinc-700 bg-zinc-900 px-2 py-1.5"
-                >
-                  {track.data.layouts.map((l) => (
-                    <option key={l.id} value={l.id}>
-                      {l.name}
-                    </option>
-                  ))}
-                </select>
-              </label>
+          <h1 className="display display-outline text-[clamp(3.25rem,8vw,7.5rem)] leading-[0.85]">
+            {track.data.name}
+          </h1>
+          <dl className="mt-8 flex flex-wrap gap-x-12 gap-y-4">
+            <div>
+              <dt className="text-sm text-mist">Paese</dt>
+              <dd className="display mt-1 text-3xl">{countryName(track.data.country)}</dd>
+            </div>
+            {layout?.lengthM != null && (
+              <div>
+                <dt className="text-sm text-mist">Lunghezza</dt>
+                <dd className="display mt-1 text-3xl tabular-nums">{formatKm(layout.lengthM)}</dd>
+              </div>
             )}
-            {cars.data ? (
-              <CarSelect cars={cars.data} value={carId} onChange={setCarId} />
-            ) : (
-              <QueryStatus query={cars} />
-            )}
-          </div>
+            <div>
+              <dt className="text-sm text-mist">Contenuto</dt>
+              <dd className={`display mt-1 text-3xl ${track.data.dlcPack ? "text-flame" : ""}`}>
+                {track.data.dlcPack ?? "Gioco base"}
+              </dd>
+            </div>
+          </dl>
         </div>
-        <TrackImage slug={track.data.slug} name={track.data.name} className="h-48" />
+        <TrackImage slug={track.data.slug} name={track.data.name} className="aspect-[4/3] max-h-96" />
       </header>
 
+      <div className="mt-12 flex flex-wrap items-end gap-6 border-y border-line py-6">
+        {track.data.layouts.length > 1 && (
+          <label className="grid gap-1.5 text-sm">
+            <span className="text-mist">Layout</span>
+            <select value={layout?.id} onChange={(e) => setLayoutId(Number(e.target.value))} className="field">
+              {track.data.layouts.map((l) => (
+                <option key={l.id} value={l.id}>
+                  {l.name}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+        {cars.data ? <CarSelect cars={cars.data} value={carId} onChange={setCarId} /> : <QueryStatus query={cars} />}
+      </div>
+
       {!ready ? (
-        <p className="mt-8 text-zinc-400">Scegli un'auto per vedere frenate, marce, setup e tempi.</p>
+        <p className="mt-10 max-w-prose text-lg text-mist">
+          Scegli un'auto per vedere i punti di frenata, le marce curva per curva, i setup e i tempi su questo tracciato.
+        </p>
       ) : (
-        <div className="mt-8 grid gap-10">
+        <div className="mt-12 grid gap-16">
           <section>
-            <h2 className="mb-3 text-lg font-semibold">Curve</h2>
+            <h2 className="display mb-5 text-4xl">Curve</h2>
             {refs.data ? <CornersTable corners={layout.corners} refs={refs.data} /> : <QueryStatus query={refs} />}
           </section>
           <section>
-            <h2 className="mb-3 text-lg font-semibold">Setup</h2>
+            <h2 className="display mb-5 text-4xl">Setup</h2>
             {setups.data ? <SetupList setups={setups.data} /> : <QueryStatus query={setups} />}
           </section>
           <section>
-            <h2 className="mb-3 text-lg font-semibold">Tempi</h2>
+            <h2 className="display mb-5 text-4xl">Tempi</h2>
             {laps.data ? <LapTimesTable laps={laps.data} /> : <QueryStatus query={laps} />}
           </section>
         </div>

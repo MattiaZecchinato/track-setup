@@ -11,12 +11,12 @@ export default function CarSelect({
   onChange: (carId: number | null) => void;
 }) {
   return (
-    <label className="grid gap-1 text-sm">
-      <span className="text-zinc-400">Auto</span>
+    <label className="grid gap-1.5 text-sm">
+      <span className="text-mist">Auto</span>
       <select
         value={value ?? ""}
         onChange={(e) => onChange(e.target.value ? Number(e.target.value) : null)}
-        className="rounded border border-zinc-700 bg-zinc-900 px-2 py-1.5"
+        className="field min-w-72 text-base"
       >
         <option value="">Scegli un'auto…</option>
         {CLASS_ORDER.map((carClass) => (

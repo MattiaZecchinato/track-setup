@@ -6,8 +6,8 @@ export default function TrackImage({ slug, name, className = "" }: { slug: strin
 
   if (missing) {
     return (
-      <div className={`grid place-items-center rounded bg-zinc-900 text-sm text-zinc-500 ${className}`}>
-        Immagine non disponibile
+      <div className={`grid place-items-center border border-dashed border-line text-sm text-mist ${className}`}>
+        Tracciato non ancora disponibile
       </div>
     );
   }

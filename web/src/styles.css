@@ -1,13 +1,104 @@
 @import "tailwindcss";
 
-/* Base neutra provvisoria: lo stile vero arriva dopo */
-html {
-  color-scheme: dark;
+/*
+ * Palette e tipografia di Le Mans Ultimate (dal CSS di lemansultimate.com):
+ * blu notte #000833 come fondo, rosso #FF1D43 come segnale, arancio #FF4A0F secondario.
+ * Dharma Gothic e Neue Haas Grotesk sono a pagamento: Big Shoulders e Archivo sono gli equivalenti liberi.
+ */
+@theme {
+  --color-night: #000833;
+  --color-night-2: #06104a;
+  --color-night-3: #0d1a5e;
+  --color-line: #1b2a73;
+  --color-signal: #ff1d43;
+  --color-flame: #ff4a0f;
+  --color-lemans: #075ab8;
+  --color-sky: #4fa1ff;
+  --color-mist: #a3aed6;
+
+  /* Colori di classe come nelle grafiche WEC/ELMS */
+  --color-hypercar: #ff1d43;
+  --color-lmp2: #4fa1ff;
+  --color-lmp3: #ffd23f;
+  --color-lmgt3: #2fd27a;
+  --color-lmgte: #ff8a1f;
+  /* Viola = giro più veloce, come nei monitor tempi */
+  --color-purple: #b26bff;
+
+  --font-display: "Big Shoulders Variable", "Arial Narrow", sans-serif;
+  --font-sans: "Archivo Variable", system-ui, sans-serif;
 }
 
-body {
-  background-color: var(--color-zinc-950);
-  color: var(--color-zinc-100);
-  font-family: system-ui, sans-serif;
-  -webkit-font-smoothing: antialiased;
+@layer base {
+  html {
+    color-scheme: dark;
+    background-color: var(--color-night);
+  }
+
+  body {
+    font-family: var(--font-sans);
+    background-color: var(--color-night);
+    color: #ffffff;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  ::selection {
+    background-color: var(--color-signal);
+    color: #ffffff;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-sky);
+    outline-offset: 2px;
+  }
+
+  button:not(:disabled),
+  select:not(:disabled),
+  summary {
+    cursor: pointer;
+  }
+}
+
+@layer components {
+  .display {
+    font-family: var(--font-display);
+    font-weight: 800;
+    text-transform: uppercase;
+    line-height: 0.9;
+    letter-spacing: 0.01em;
+  }
+
+  /* Il contorno rosso dei titoli di LMU: ottenuto con text-shadow perché -webkit-text-stroke assottiglia il glifo */
+  .display-outline {
+    text-shadow:
+      -2px -2px 0 var(--color-signal),
+      0 -2px 0 var(--color-signal),
+      2px -2px 0 var(--color-signal),
+      2px 0 0 var(--color-signal),
+      2px 2px 0 var(--color-signal),
+      0 2px 0 var(--color-signal),
+      -2px 2px 0 var(--color-signal),
+      -2px 0 0 var(--color-signal);
+  }
+
+  /* Parallelogramma da grafica TV di gara; il contenuto viene raddrizzato dal figlio */
+  .skew {
+    transform: skewX(-12deg);
+  }
+  .skew > * {
+    display: inline-block;
+    transform: skewX(12deg);
+  }
+
+  .field {
+    background-color: var(--color-night-2);
+    border: 1px solid var(--color-line);
+    border-radius: 2px;
+    padding: 0.5rem 2rem 0.5rem 0.75rem;
+    min-width: 14rem;
+    color: #ffffff;
+  }
+  .field:hover {
+    border-color: var(--color-mist);
+  }
 }
