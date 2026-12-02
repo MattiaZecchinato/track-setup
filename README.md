@@ -1,0 +1,37 @@
+# Track Setup — Le Mans Ultimate
+
+Circuiti, auto, riferimenti di guida (frenate, marce, gas), setup e tempi per Le Mans Ultimate.
+
+- `server/`: Fastify + Drizzle ORM su Postgres (Neon), porta 8020
+- `web/`: React + Vite + Tailwind + TanStack Query, porta 5175
+
+## Avvio
+
+```bash
+npm install
+# compila DATABASE_URL e DATABASE_URL_UNPOOLED in .env (vedi .env.example)
+npm run db:migrate   # crea le tabelle (migrazioni in server/drizzle)
+npm run db:seed      # circuiti, layout e auto
+npm run dev
+```
+
+Dopo una modifica a `server/src/db/schema.ts`: `npm run db:generate` e poi `npm run db:migrate`.
+
+## Modello dati
+
+| Tabella | Contenuto |
+| --- | --- |
+| `tracks` / `track_layouts` | circuiti e varianti di tracciato |
+| `corners` | curve per layout, con distanza dal traguardo |
+| `cars` | auto per classe (Hypercar, LMP2, LMP3, LMGT3, LMGTE) |
+| `corner_refs` | per curva + auto: punto di frenata, pressione, marce, velocità minima, gas |
+| `setups` | setup per auto + layout; parametri in JSON con le sezioni del file `.svm`, più il file originale |
+| `lap_times` | tempi con settori, velocità massima, condizioni, versione del gioco |
+| `users` / `sessions` | account (auth fatta in casa, da implementare) |
+
+Su `corner_refs`, `setups` e `lap_times`, `user_id` nullo indica un dato di riferimento; altrimenti il dato appartiene all'utente.
+
+## Fonti dati
+
+- Lista circuiti e auto: [lemansultimate.wiki.gg](https://lemansultimate.wiki.gg/wiki/DLC), da verificare in gioco.
+- Immagini dei circuiti: `npm run tracks:images` genera gli SVG in `web/public/tracks` da [bacinger/f1-circuits](https://github.com/bacinger/f1-circuits) (MIT). Le Mans, Sebring, Fuji, Daytona e Laguna Seca non ci sono e mostrano un segnaposto.

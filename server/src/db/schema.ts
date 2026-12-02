@@ -1,0 +1,235 @@
+import { relations, sql } from "drizzle-orm";
+import {
+  boolean,
+  check,
+  index,
+  integer,
+  jsonb,
+  pgEnum,
+  pgTable,
+  real,
+  serial,
+  smallint,
+  text,
+  timestamp,
+  uniqueIndex,
+  uuid,
+} from "drizzle-orm/pg-core";
+
+export const carClass = pgEnum("car_class", ["hypercar", "lmp2", "lmp3", "lmgt3", "lmgte"]);
+export const setupKind = pgEnum("setup_kind", ["qualifying", "race", "safe"]);
+export const trackCondition = pgEnum("track_condition", ["dry", "damp", "wet"]);
+export const sessionType = pgEnum("session_type", ["practice", "qualifying", "race", "hotlap"]);
+export const cornerDirection = pgEnum("corner_direction", ["left", "right"]);
+// Serve a pesare l'affidabilità del dato quando arriverà l'import dalla telemetria
+export const dataSource = pgEnum("data_source", ["manual", "telemetry", "import"]);
+
+const timestamps = {
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true })
+    .notNull()
+    .defaultNow()
+    .$onUpdate(() => new Date()),
+};
+
+// ---------- Account (auth fatta in casa: password hashate, sessioni con token hashato)
+
+export const users = pgTable(
+  "users",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    email: text("email").notNull(),
+    displayName: text("display_name").notNull(),
+    passwordHash: text("password_hash").notNull(),
+    ...timestamps,
+  },
+  (t) => [uniqueIndex("users_email_lower_unique").on(sql`lower(${t.email})`)],
+);
+
+export const sessions = pgTable(
+  "sessions",
+  {
+    // Hash del token: quello in chiaro esiste solo nel cookie, un dump del DB non basta a rubare sessioni
+    id: text("id").primaryKey(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("sessions_user_idx").on(t.userId)],
+);
+
+// ---------- Catalogo (circuiti, layout, curve, auto)
+
+export const tracks = pgTable("tracks", {
+  id: serial("id").primaryKey(),
+  slug: text("slug").notNull().unique(),
+  name: text("name").notNull(),
+  // ISO 3166-1 alpha-2, così il nome del paese lo traduce il browser (Intl.DisplayNames)
+  country: text("country").notNull(),
+  // null = gioco base o contenuto gratuito
+  dlcPack: text("dlc_pack"),
+});
+
+export const trackLayouts = pgTable(
+  "track_layouts",
+  {
+    id: serial("id").primaryKey(),
+    trackId: integer("track_id")
+      .notNull()
+      .references(() => tracks.id, { onDelete: "cascade" }),
+    slug: text("slug").notNull(),
+    name: text("name").notNull(),
+    lengthM: integer("length_m"),
+    isDefault: boolean("is_default").notNull().default(false),
+  },
+  (t) => [uniqueIndex("track_layouts_track_slug_unique").on(t.trackId, t.slug)],
+);
+
+export const corners = pgTable(
+  "corners",
+  {
+    id: serial("id").primaryKey(),
+    layoutId: integer("layout_id")
+      .notNull()
+      .references(() => trackLayouts.id, { onDelete: "cascade" }),
+    number: smallint("number").notNull(),
+    name: text("name"),
+    direction: cornerDirection("direction"),
+    // Metri dal traguardo: è la chiave per agganciare i giri di telemetria alle curve
+    distanceM: integer("distance_m"),
+    notes: text("notes"),
+  },
+  (t) => [uniqueIndex("corners_layout_number_unique").on(t.layoutId, t.number)],
+);
+
+export const cars = pgTable("cars", {
+  id: serial("id").primaryKey(),
+  slug: text("slug").notNull().unique(),
+  manufacturer: text("manufacturer").notNull(),
+  model: text("model").notNull(),
+  class: carClass("class").notNull(),
+  dlcPack: text("dlc_pack"),
+});
+
+// ---------- Dati di guida. userId null = dato di riferimento curato; altrimenti appartiene all'utente
+
+export const cornerRefs = pgTable(
+  "corner_refs",
+  {
+    id: serial("id").primaryKey(),
+    cornerId: integer("corner_id")
+      .notNull()
+      .references(() => corners.id, { onDelete: "cascade" }),
+    carId: integer("car_id")
+      .notNull()
+      .references(() => cars.id),
+    userId: uuid("user_id").references(() => users.id, { onDelete: "cascade" }),
+    condition: trackCondition("condition").notNull().default("dry"),
+    // Riferimento visivo in pista (es. "cartello 150"): in macchina serve più dei metri
+    brakeMarker: text("brake_marker"),
+    // Tutte le distanze sono metri dal traguardo, come corners.distanceM
+    brakePointM: integer("brake_point_m"),
+    brakePressurePct: smallint("brake_pressure_pct"),
+    entryGear: smallint("entry_gear"),
+    minGear: smallint("min_gear"),
+    exitGear: smallint("exit_gear"),
+    minSpeedKph: real("min_speed_kph"),
+    throttleOnM: integer("throttle_on_m"),
+    fullThrottleM: integer("full_throttle_m"),
+    source: dataSource("source").notNull().default("manual"),
+    gameVersion: text("game_version"),
+    notes: text("notes"),
+    ...timestamps,
+  },
+  (t) => [
+    index("corner_refs_corner_car_idx").on(t.cornerId, t.carId),
+    index("corner_refs_user_idx").on(t.userId),
+    check(
+      "corner_refs_gears_check",
+      sql`${t.entryGear} between 1 and 8 and ${t.minGear} between 1 and 8 and ${t.exitGear} between 1 and 8`,
+    ),
+    check("corner_refs_brake_pressure_check", sql`${t.brakePressurePct} between 0 and 100`),
+  ],
+);
+
+// Sezioni e chiavi come nel file .svm di LMU (formato ini): i parametri cambiano da auto ad auto,
+// quindi niente colonne fisse
+export type SetupParams = Record<string, Record<string, string | number>>;
+
+export const setups = pgTable(
+  "setups",
+  {
+    id: serial("id").primaryKey(),
+    carId: integer("car_id")
+      .notNull()
+      .references(() => cars.id),
+    layoutId: integer("layout_id")
+      .notNull()
+      .references(() => trackLayouts.id),
+    userId: uuid("user_id").references(() => users.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    kind: setupKind("kind").notNull().default("race"),
+    condition: trackCondition("condition").notNull().default("dry"),
+    isPublic: boolean("is_public").notNull().default(false),
+    params: jsonb("params").$type<SetupParams>().notNull().default({}),
+    // File originale, per poterlo riesportare identico nel gioco
+    svmRaw: text("svm_raw"),
+    source: dataSource("source").notNull().default("manual"),
+    gameVersion: text("game_version"),
+    notes: text("notes"),
+    ...timestamps,
+  },
+  (t) => [
+    index("setups_car_layout_idx").on(t.carId, t.layoutId),
+    index("setups_user_idx").on(t.userId),
+  ],
+);
+
+export const lapTimes = pgTable(
+  "lap_times",
+  {
+    id: serial("id").primaryKey(),
+    carId: integer("car_id")
+      .notNull()
+      .references(() => cars.id),
+    layoutId: integer("layout_id")
+      .notNull()
+      .references(() => trackLayouts.id),
+    userId: uuid("user_id").references(() => users.id, { onDelete: "cascade" }),
+    setupId: integer("setup_id").references(() => setups.id, { onDelete: "set null" }),
+    lapTimeMs: integer("lap_time_ms").notNull(),
+    sector1Ms: integer("sector1_ms"),
+    sector2Ms: integer("sector2_ms"),
+    sector3Ms: integer("sector3_ms"),
+    topSpeedKph: real("top_speed_kph"),
+    sessionType: sessionType("session_type").notNull().default("hotlap"),
+    condition: trackCondition("condition").notNull().default("dry"),
+    source: dataSource("source").notNull().default("manual"),
+    gameVersion: text("game_version"),
+    notes: text("notes"),
+    recordedAt: timestamp("recorded_at", { withTimezone: true }).notNull().defaultNow(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index("lap_times_layout_car_time_idx").on(t.layoutId, t.carId, t.lapTimeMs),
+    index("lap_times_user_idx").on(t.userId),
+    check("lap_times_positive_check", sql`${t.lapTimeMs} > 0`),
+  ],
+);
+
+// ---------- Relazioni (per le query annidate di Drizzle)
+
+export const tracksRelations = relations(tracks, ({ many }) => ({
+  layouts: many(trackLayouts),
+}));
+
+export const trackLayoutsRelations = relations(trackLayouts, ({ one, many }) => ({
+  track: one(tracks, { fields: [trackLayouts.trackId], references: [tracks.id] }),
+  corners: many(corners),
+}));
+
+export const cornersRelations = relations(corners, ({ one }) => ({
+  layout: one(trackLayouts, { fields: [corners.layoutId], references: [trackLayouts.id] }),
+}));

@@ -1,0 +1,10 @@
+import dotenv from "dotenv";
+import { fileURLToPath } from "node:url";
+
+// Il .env sta nella root del monorepo; il path relativo al file vale sia da src/ sia da dist/
+dotenv.config({ path: fileURLToPath(new URL("../../.env", import.meta.url)), quiet: true });
+
+export const config = {
+  port: Number(process.env.PORT ?? 8020),
+  databaseUrl: process.env.DATABASE_URL || null,
+};
