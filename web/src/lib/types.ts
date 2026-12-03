@@ -11,7 +11,19 @@ export type Layout = {
   slug: string;
   name: string;
   lengthM: number | null;
+  sector1EndM: number | null;
+  sector2EndM: number | null;
+  sectorsVerified: boolean;
   isDefault: boolean;
+};
+
+// web/public/tracks/{slug}.json, generato da npm run tracks:images
+export type TrackModel = {
+  attribution: string;
+  // Cornice dell'SVG in metri: la vista dall'alto del 3D la inquadra uguale
+  frame: { width: number; height: number };
+  // [est, sud, quota] in metri a partire dal traguardo, nel verso di gara
+  points: [number, number, number][];
 };
 
 export type Track = {
@@ -37,19 +49,31 @@ export type TrackDetail = Omit<Track, "layouts"> & {
   layouts: (Layout & { corners: Corner[] })[];
 };
 
+export type CarSeries = "wec" | "elms";
+
+export type CarVersion = {
+  id: number;
+  carId: number;
+  series: CarSeries;
+  year: number;
+  // Solo se in quella stagione il gioco la chiama diversamente dal modello
+  model: string | null;
+  dlcPack: string | null;
+};
+
 export type Car = {
   id: number;
   slug: string;
   manufacturer: string;
   model: string;
   class: CarClass;
-  dlcPack: string | null;
+  versions: CarVersion[];
 };
 
 export type CornerRef = {
   id: number;
   cornerId: number;
-  carId: number;
+  carVersionId: number;
   condition: TrackCondition;
   brakeMarker: string | null;
   brakePointM: number | null;
@@ -66,7 +90,7 @@ export type CornerRef = {
 
 export type Setup = {
   id: number;
-  carId: number;
+  carVersionId: number;
   layoutId: number;
   name: string;
   kind: SetupKind;

@@ -1,11 +1,12 @@
 import type { FastifyInstance } from "fastify";
-import { asc } from "drizzle-orm";
 import { getDb } from "../db/index.js";
-import { cars } from "../db/schema.js";
 
 export async function carRoutes(app: FastifyInstance) {
   // L'ordine per classe segue quello dell'enum in Postgres (Hypercar prima)
   app.get("/api/cars", async () => {
-    return getDb().select().from(cars).orderBy(asc(cars.class), asc(cars.manufacturer), asc(cars.model));
+    return getDb().query.cars.findMany({
+      with: { versions: { orderBy: (v, { asc, desc }) => [asc(v.series), desc(v.year)] } },
+      orderBy: (c, { asc }) => [asc(c.class), asc(c.manufacturer), asc(c.model)],
+    });
   });
 }

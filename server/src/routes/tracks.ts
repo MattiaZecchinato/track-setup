@@ -27,12 +27,12 @@ export async function trackRoutes(app: FastifyInstance) {
     return track;
   });
 
-  app.get<{ Params: { id: number }; Querystring: { carId: number } }>(
+  app.get<{ Params: { id: number }; Querystring: { carVersionId: number } }>(
     "/api/layouts/:id/corner-refs",
     {
       schema: {
         params: { type: "object", required: ["id"], properties: { id: { type: "integer" } } },
-        querystring: { type: "object", required: ["carId"], properties: { carId: { type: "integer" } } },
+        querystring: { type: "object", required: ["carVersionId"], properties: { carVersionId: { type: "integer" } } },
       },
     },
     async (req) => {
@@ -45,7 +45,7 @@ export async function trackRoutes(app: FastifyInstance) {
         .where(
           and(
             inArray(cornerRefs.cornerId, layoutCorners),
-            eq(cornerRefs.carId, req.query.carId),
+            eq(cornerRefs.carVersionId, req.query.carVersionId),
             isNull(cornerRefs.userId),
           ),
         );

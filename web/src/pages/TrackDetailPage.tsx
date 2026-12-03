@@ -1,12 +1,13 @@
-import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
-import { Link, useParams } from "react-router-dom";
+import { useRef, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import QueryStatus from "../components/QueryStatus";
 import TrackImage from "../components/TrackImage";
 import CarSelect from "../components/track/CarSelect";
 import CornersTable from "../components/track/CornersTable";
 import LapTimesTable from "../components/track/LapTimesTable";
 import SetupList from "../components/track/SetupList";
+import TrackViewer, { preloadTrackScene } from "../components/track/TrackViewer";
 import { api } from "../lib/api";
 import { countryName, formatKm } from "../lib/format";
 
@@ -15,23 +16,37 @@ export default function TrackDetailPage() {
   const track = useQuery({ queryKey: ["track", slug], queryFn: () => api.track(slug) });
   const cars = useQuery({ queryKey: ["cars"], queryFn: api.cars });
   const [layoutId, setLayoutId] = useState<number | null>(null);
-  const [carId, setCarId] = useState<number | null>(null);
+  const [carVersionId, setCarVersionId] = useState<number | null>(null);
+  const imageRef = useRef<HTMLImageElement>(null);
+  const queryClient = useQueryClient();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const location = useLocation();
+  const navigate = useNavigate();
+
+  // La vista 3D sta nell'URL: il tasto indietro la chiude e il link si può condividere
+  const viewerOpen = searchParams.get("vista") === "3d";
+  // Aperta dalla pagina si torna indietro nella cronologia; da link diretto ("default") si toglie il parametro
+  const closeViewer = () => (location.key === "default" ? setSearchParams({}, { replace: true }) : navigate(-1));
+  const preloadViewer = () => {
+    void queryClient.prefetchQuery({ queryKey: ["track-model", slug], queryFn: () => api.trackModel(slug), staleTime: Infinity });
+    preloadTrackScene();
+  };
 
   const layout = track.data?.layouts.find((l) => l.id === layoutId) ?? track.data?.layouts[0];
-  const ready = layout != null && carId != null;
+  const ready = layout != null && carVersionId != null;
   const refs = useQuery({
-    queryKey: ["corner-refs", layout?.id, carId],
-    queryFn: () => api.cornerRefs(layout!.id, carId!),
+    queryKey: ["corner-refs", layout?.id, carVersionId],
+    queryFn: () => api.cornerRefs(layout!.id, carVersionId!),
     enabled: ready,
   });
   const setups = useQuery({
-    queryKey: ["setups", layout?.id, carId],
-    queryFn: () => api.setups(layout!.id, carId!),
+    queryKey: ["setups", layout?.id, carVersionId],
+    queryFn: () => api.setups(layout!.id, carVersionId!),
     enabled: ready,
   });
   const laps = useQuery({
-    queryKey: ["lap-times", layout?.id, carId],
-    queryFn: () => api.lapTimes(layout!.id, carId!),
+    queryKey: ["lap-times", layout?.id, carVersionId],
+    queryFn: () => api.lapTimes(layout!.id, carVersionId!),
     enabled: ready,
   });
 
@@ -67,8 +82,26 @@ export default function TrackDetailPage() {
             </div>
           </dl>
         </div>
-        <TrackImage slug={track.data.slug} name={track.data.name} className="aspect-[4/3] max-h-96" />
+        <TrackImage
+          ref={imageRef}
+          slug={track.data.slug}
+          name={track.data.name}
+          to={{ search: "?vista=3d" }}
+          onIntent={preloadViewer}
+          className="max-h-96"
+        />
       </header>
+
+      {layout && (
+        <TrackViewer
+          open={viewerOpen}
+          slug={track.data.slug}
+          name={track.data.name}
+          layout={layout}
+          originRef={imageRef}
+          onClose={closeViewer}
+        />
+      )}
 
       <div className="mt-12 flex flex-wrap items-end gap-6 border-y border-line py-6">
         {track.data.layouts.length > 1 && (
@@ -83,7 +116,7 @@ export default function TrackDetailPage() {
             </select>
           </label>
         )}
-        {cars.data ? <CarSelect cars={cars.data} value={carId} onChange={setCarId} /> : <QueryStatus query={cars} />}
+        {cars.data ? <CarSelect cars={cars.data} value={carVersionId} onChange={setCarVersionId} /> : <QueryStatus query={cars} />}
       </div>
 
       {!ready ? (

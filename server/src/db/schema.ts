@@ -17,6 +17,8 @@ import {
 } from "drizzle-orm/pg-core";
 
 export const carClass = pgEnum("car_class", ["hypercar", "lmp2", "lmp3", "lmgt3", "lmgte"]);
+// Campionati di LMU: la stessa auto ha BoP e setup diversi tra WEC ed ELMS dello stesso anno
+export const carSeries = pgEnum("car_series", ["wec", "elms"]);
 export const setupKind = pgEnum("setup_kind", ["qualifying", "race", "safe"]);
 export const trackCondition = pgEnum("track_condition", ["dry", "damp", "wet"]);
 export const sessionType = pgEnum("session_type", ["practice", "qualifying", "race", "hotlap"]);
@@ -82,6 +84,11 @@ export const trackLayouts = pgTable(
     slug: text("slug").notNull(),
     name: text("name").notNull(),
     lengthM: integer("length_m"),
+    // Fine S1 e S2 in metri dal traguardo, come corners.distanceM
+    sector1EndM: integer("sector1_end_m"),
+    sector2EndM: integer("sector2_end_m"),
+    // false = segnaposto (terzi della lunghezza): la UI li segnala come indicativi
+    sectorsVerified: boolean("sectors_verified").notNull().default(false),
     isDefault: boolean("is_default").notNull().default(false),
   },
   (t) => [uniqueIndex("track_layouts_track_slug_unique").on(t.trackId, t.slug)],
@@ -104,14 +111,31 @@ export const corners = pgTable(
   (t) => [uniqueIndex("corners_layout_number_unique").on(t.layoutId, t.number)],
 );
 
+// Il modello; quello che si guida è una sua versione di stagione (car_versions)
 export const cars = pgTable("cars", {
   id: serial("id").primaryKey(),
   slug: text("slug").notNull().unique(),
   manufacturer: text("manufacturer").notNull(),
   model: text("model").notNull(),
   class: carClass("class").notNull(),
-  dlcPack: text("dlc_pack"),
 });
+
+// Una per stagione (campionato + anno), come nel gioco: BoP, aerodinamica e setup cambiano da un anno all'altro
+export const carVersions = pgTable(
+  "car_versions",
+  {
+    id: serial("id").primaryKey(),
+    carId: integer("car_id")
+      .notNull()
+      .references(() => cars.id, { onDelete: "cascade" }),
+    series: carSeries("series").notNull(),
+    year: smallint("year").notNull(),
+    // Solo se in quella stagione il gioco la chiama diversamente (es. Toyota TR010 nel 2026)
+    model: text("model"),
+    dlcPack: text("dlc_pack"),
+  },
+  (t) => [uniqueIndex("car_versions_car_season_unique").on(t.carId, t.series, t.year)],
+);
 
 // ---------- Dati di guida. userId null = dato di riferimento curato; altrimenti appartiene all'utente
 
@@ -122,9 +146,9 @@ export const cornerRefs = pgTable(
     cornerId: integer("corner_id")
       .notNull()
       .references(() => corners.id, { onDelete: "cascade" }),
-    carId: integer("car_id")
+    carVersionId: integer("car_version_id")
       .notNull()
-      .references(() => cars.id),
+      .references(() => carVersions.id),
     userId: uuid("user_id").references(() => users.id, { onDelete: "cascade" }),
     condition: trackCondition("condition").notNull().default("dry"),
     // Riferimento visivo in pista (es. "cartello 150"): in macchina serve più dei metri
@@ -144,7 +168,7 @@ export const cornerRefs = pgTable(
     ...timestamps,
   },
   (t) => [
-    index("corner_refs_corner_car_idx").on(t.cornerId, t.carId),
+    index("corner_refs_corner_car_version_idx").on(t.cornerId, t.carVersionId),
     index("corner_refs_user_idx").on(t.userId),
     check(
       "corner_refs_gears_check",
@@ -162,9 +186,9 @@ export const setups = pgTable(
   "setups",
   {
     id: serial("id").primaryKey(),
-    carId: integer("car_id")
+    carVersionId: integer("car_version_id")
       .notNull()
-      .references(() => cars.id),
+      .references(() => carVersions.id),
     layoutId: integer("layout_id")
       .notNull()
       .references(() => trackLayouts.id),
@@ -182,7 +206,7 @@ export const setups = pgTable(
     ...timestamps,
   },
   (t) => [
-    index("setups_car_layout_idx").on(t.carId, t.layoutId),
+    index("setups_car_version_layout_idx").on(t.carVersionId, t.layoutId),
     index("setups_user_idx").on(t.userId),
   ],
 );
@@ -191,9 +215,9 @@ export const lapTimes = pgTable(
   "lap_times",
   {
     id: serial("id").primaryKey(),
-    carId: integer("car_id")
+    carVersionId: integer("car_version_id")
       .notNull()
-      .references(() => cars.id),
+      .references(() => carVersions.id),
     layoutId: integer("layout_id")
       .notNull()
       .references(() => trackLayouts.id),
@@ -213,7 +237,7 @@ export const lapTimes = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
-    index("lap_times_layout_car_time_idx").on(t.layoutId, t.carId, t.lapTimeMs),
+    index("lap_times_layout_car_version_time_idx").on(t.layoutId, t.carVersionId, t.lapTimeMs),
     index("lap_times_user_idx").on(t.userId),
     check("lap_times_positive_check", sql`${t.lapTimeMs} > 0`),
   ],
@@ -232,4 +256,12 @@ export const trackLayoutsRelations = relations(trackLayouts, ({ one, many }) => 
 
 export const cornersRelations = relations(corners, ({ one }) => ({
   layout: one(trackLayouts, { fields: [corners.layoutId], references: [trackLayouts.id] }),
+}));
+
+export const carsRelations = relations(cars, ({ many }) => ({
+  versions: many(carVersions),
+}));
+
+export const carVersionsRelations = relations(carVersions, ({ one }) => ({
+  car: one(cars, { fields: [carVersions.carId], references: [cars.id] }),
 }));

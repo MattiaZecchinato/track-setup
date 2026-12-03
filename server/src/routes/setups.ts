@@ -3,24 +3,24 @@ import { and, asc, eq, isNull, or } from "drizzle-orm";
 import { getDb } from "../db/index.js";
 import { lapTimes, setups } from "../db/schema.js";
 
-type CarLayoutQuery = { Querystring: { carId: number; layoutId: number } };
+type CarVersionLayoutQuery = { Querystring: { carVersionId: number; layoutId: number } };
 
-const carLayoutSchema = {
+const carVersionLayoutSchema = {
   querystring: {
     type: "object",
-    required: ["carId", "layoutId"],
-    properties: { carId: { type: "integer" }, layoutId: { type: "integer" } },
+    required: ["carVersionId", "layoutId"],
+    properties: { carVersionId: { type: "integer" }, layoutId: { type: "integer" } },
   },
 };
 
 export async function setupRoutes(app: FastifyInstance) {
-  app.get<CarLayoutQuery>("/api/setups", { schema: carLayoutSchema }, async (req) => {
+  app.get<CarVersionLayoutQuery>("/api/setups", { schema: carVersionLayoutSchema }, async (req) => {
     return getDb()
       .select()
       .from(setups)
       .where(
         and(
-          eq(setups.carId, req.query.carId),
+          eq(setups.carVersionId, req.query.carVersionId),
           eq(setups.layoutId, req.query.layoutId),
           or(isNull(setups.userId), eq(setups.isPublic, true)),
         ),
@@ -28,13 +28,13 @@ export async function setupRoutes(app: FastifyInstance) {
       .orderBy(asc(setups.kind), asc(setups.name));
   });
 
-  app.get<CarLayoutQuery>("/api/lap-times", { schema: carLayoutSchema }, async (req) => {
+  app.get<CarVersionLayoutQuery>("/api/lap-times", { schema: carVersionLayoutSchema }, async (req) => {
     return getDb()
       .select()
       .from(lapTimes)
       .where(
         and(
-          eq(lapTimes.carId, req.query.carId),
+          eq(lapTimes.carVersionId, req.query.carVersionId),
           eq(lapTimes.layoutId, req.query.layoutId),
           isNull(lapTimes.userId),
         ),

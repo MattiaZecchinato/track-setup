@@ -10,7 +10,9 @@
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
     "db:seed": "tsx src/db/seed.ts",
-    "tracks:images": "tsx src/scripts/trackImages.ts"
+    "tracks:images": "tsx src/scripts/trackImages.ts",
+    "tracks:corners": "tsx src/scripts/trackCorners.ts",
+    "cars:sync": "tsx src/scripts/carsSync.ts"
   },
   "dependencies": {
     "@fastify/static": "^9.1.3",

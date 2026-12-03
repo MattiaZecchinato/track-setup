@@ -13,7 +13,9 @@
     "db:generate": "npm run db:generate -w server",
     "db:migrate": "npm run db:migrate -w server",
     "db:seed": "npm run db:seed -w server",
-    "tracks:images": "npm run tracks:images -w server"
+    "tracks:images": "npm run tracks:images -w server",
+    "tracks:corners": "npm run tracks:corners -w server",
+    "cars:sync": "npm run cars:sync -w server"
   },
   "devDependencies": {
     "concurrently": "^10.0.3"
