@@ -94,7 +94,7 @@
     background-color: var(--color-night-2);
     border: 1px solid var(--color-line);
     border-radius: 2px;
-    padding: 0.5rem 2rem 0.5rem 0.75rem;
+    padding: 0.5rem 0.75rem;
     min-width: 14rem;
     color: #ffffff;
   }

@@ -1,6 +1,6 @@
-import { mkdir, writeFile } from "node:fs/promises";
+import { copyFile, mkdir, writeFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
-import { loadTrackLines, type LonLat } from "./trackSources.js";
+import { LAYOUT_ALIASES, trackLines, type LonLat } from "./trackSources.js";
 
 // Tutti i tracciati escono dallo stesso disegno (tratto bianco, stesso spessore): le anteprime restano uniformi
 const OUT_DIR = fileURLToPath(new URL("../../../web/public/tracks/", import.meta.url));
@@ -146,13 +146,20 @@ async function toModel(coords: LonLat[], pts: Point[], source: string) {
   };
 }
 
-// npm run tracks:images -- le-mans sebring → rigenera solo quelli (le quote hanno un limite giornaliero)
+// npm run tracks:images -- le-mans bahrain.outer → rigenera solo quelli (le quote hanno un limite giornaliero)
 const only = process.argv.slice(2);
 
 await mkdir(OUT_DIR, { recursive: true });
-for (const { slug, coords, source } of await loadTrackLines(only)) {
+for await (const { asset, coords, source } of trackLines(only)) {
   const pts = project(coords);
-  await writeFile(`${OUT_DIR}${slug}.svg`, toSvg(pts, source));
-  await writeFile(`${OUT_DIR}${slug}.json`, JSON.stringify(await toModel(coords, pts, source)));
-  console.log(`✓ ${slug}`);
+  await writeFile(`${OUT_DIR}${asset}.svg`, toSvg(pts, source));
+  await writeFile(`${OUT_DIR}${asset}.json`, JSON.stringify(await toModel(coords, pts, source)));
+  console.log(`✓ ${asset}`);
+}
+
+// Layout con lo stesso tracciato del principale: stessi file, così l'anteprima e il 3D ci sono anche per loro
+for (const [alias, target] of Object.entries(LAYOUT_ALIASES)) {
+  if (only.length > 0 && !only.includes(alias) && !only.includes(target)) continue;
+  for (const ext of ["svg", "json"]) await copyFile(`${OUT_DIR}${target}.${ext}`, `${OUT_DIR}${alias}.${ext}`);
+  console.log(`✓ ${alias} (come ${target})`);
 }

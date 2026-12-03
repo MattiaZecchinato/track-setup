@@ -33,9 +33,22 @@ const CLOSE_MS = 600;
 const CROSSFADE_MS = 300;
 const REDUCED_MS = 150;
 
+// Alla chiusura il focus torna al link "Apri in 3D" e il browser ci disegna l'anello anche dopo un uso col mouse:
+// va lasciato solo a chi naviga da tastiera
+let keyboardInput = false;
+addEventListener("pointerdown", () => (keyboardInput = false), true);
+addEventListener(
+  "keydown",
+  (e) => {
+    if (!e.altKey && !e.ctrlKey && !e.metaKey) keyboardInput = true;
+  },
+  true,
+);
+
 type Props = {
   open: boolean;
-  slug: string;
+  // Nome del file del tracciato in public/tracks: il circuito, o circuito.layout per i layout non principali
+  asset: string;
   name: string;
   layout: Layout & { corners: Corner[] };
   // L'immagine 2D della pagina: la vista parte da lì e ci ritorna
@@ -51,7 +64,7 @@ export default function TrackViewer(props: Props) {
   return <ViewerDialog {...props} onExited={() => setPresent(false)} />;
 }
 
-function ViewerDialog({ open, slug, name, layout, originRef, onClose, onExited }: Props & { onExited: () => void }) {
+function ViewerDialog({ open, asset, name, layout, originRef, onClose, onExited }: Props & { onExited: () => void }) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const backdropRef = useRef<HTMLDivElement>(null);
   const frameRef = useRef<HTMLImageElement>(null);
@@ -67,7 +80,7 @@ function ViewerDialog({ open, slug, name, layout, originRef, onClose, onExited }
   const [exaggeration, setExaggeration] = useState(DEFAULT_EXAGGERATION);
   const [showCorners, setShowCorners] = useState(true);
   const [view, setView] = useState<ViewRequest | null>(null);
-  const model = useQuery({ queryKey: ["track-model", slug], queryFn: () => api.trackModel(slug), staleTime: Infinity });
+  const model = useQuery({ queryKey: ["track-model", asset], queryFn: () => api.trackModel(asset), staleTime: Infinity });
 
   // Proporzioni del disegno: dall'immagine di partenza se è già caricata, altrimenti dal modello
   const [originAspect] = useState(() => {
@@ -135,6 +148,7 @@ function ViewerDialog({ open, slug, name, layout, originRef, onClose, onExited }
       // In sviluppo StrictMode rilancia l'effetto: senza cancel la seconda misura vedrebbe il 2D ancora rimpicciolito
       animations.forEach((a) => a.cancel());
       dialog.close();
+      if (!keyboardInput && document.activeElement instanceof HTMLElement) document.activeElement.blur();
       root.style.overflow = overflow;
       if (origin) origin.style.visibility = "";
     };
@@ -198,7 +212,7 @@ function ViewerDialog({ open, slug, name, layout, originRef, onClose, onExited }
         {aspect != null && (
           <img
             ref={frameRef}
-            src={`/tracks/${slug}.svg`}
+            src={`/tracks/${asset}.svg`}
             alt=""
             className="max-w-none origin-top-left"
             style={{ aspectRatio: aspect, width: `min(100vw, calc(100dvh * ${aspect}))`, ...fade(!show3d) }}

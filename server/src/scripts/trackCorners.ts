@@ -64,15 +64,15 @@ async function namedWaysAround(loop: LonLat[]): Promise<NamedWay[]> {
 const result: Record<string, CornerSeed[]> = {};
 for (const line of await loadTrackLines(Object.keys(F1_CIRCUITS))) {
   if (!line.f1) {
-    console.warn(`✗ ${line.slug}: senza contorno F1 sovrapposto le curve non si possono posizionare`);
+    console.warn(`✗ ${line.asset}: senza contorno F1 sovrapposto le curve non si possono posizionare`);
     continue;
   }
   const { circuit, toLonLat } = line.f1;
-  const lap = TRACKS.find((t) => t.slug === line.slug)?.layouts[0]?.lengthM;
+  const lap = TRACKS.find((t) => t.slug === line.asset)?.layouts.find((l) => l.isDefault)?.lengthM;
   const lineLength = line.coords.reduce((sum, p, i) => sum + metersBetween(p, line.coords[(i + 1) % line.coords.length]), 0);
   const ways = await namedWaysAround(line.coords);
 
-  result[line.slug] = circuit.corners
+  result[line.asset] = circuit.corners
     .filter((c) => !c.letter)
     .map((c) => {
       const at = toLonLat(c.trackPosition.x, c.trackPosition.y);
@@ -86,9 +86,9 @@ for (const line of await loadTrackLines(Object.keys(F1_CIRCUITS))) {
         distanceM: Math.round(fractionAlong(line.coords, at) * (lap ?? lineLength)),
       };
     });
-  const named = result[line.slug].filter((c) => c.name).length;
-  console.log(`✓ ${line.slug}: ${result[line.slug].length} curve, ${named} con nome`);
-  console.log(`  ${result[line.slug].map((c) => `${c.number}${c.name ? ` ${c.name}` : ""}`).join(" · ")}`);
+  const named = result[line.asset].filter((c) => c.name).length;
+  console.log(`✓ ${line.asset}: ${result[line.asset].length} curve, ${named} con nome`);
+  console.log(`  ${result[line.asset].map((c) => `${c.number}${c.name ? ` ${c.name}` : ""}`).join(" · ")}`);
 }
 
 const body = Object.entries(result)

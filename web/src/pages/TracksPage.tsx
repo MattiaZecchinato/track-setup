@@ -13,7 +13,7 @@ function TrackTile({ track }: { track: Track }) {
       to={`/circuiti/${track.slug}`}
       className="group flex h-full flex-col border border-line bg-night-2 p-5 transition-colors hover:border-signal"
     >
-      <TrackImage slug={track.slug} name={track.name} className="aspect-[4/3]" />
+      <TrackImage asset={track.slug} name={track.name} className="aspect-[4/3]" />
       <h3 className="display mt-5 text-3xl group-hover:text-signal">{track.name}</h3>
       <div className="mt-auto flex items-baseline justify-between gap-3 pt-3 text-sm text-mist">
         <span>{countryName(track.country)}</span>

@@ -1,7 +1,9 @@
 import { useState } from "react";
-import { CLASS_LABEL, CLASS_ORDER } from "../../lib/format";
+import { CLASS_ORDER } from "../../lib/format";
 import { listSeasons, seasonOf, versionIn, versionModel } from "../../lib/seasons";
 import type { Car } from "../../lib/types";
+import ClassChip from "../ClassChip";
+import Select from "../Select";
 
 // Setup e tempi sono della versione di stagione, quindi si sceglie prima la stagione e poi l'auto
 export default function CarSelect({
@@ -25,44 +27,28 @@ export default function CarSelect({
 
   return (
     <>
-      <label className="grid gap-1.5 text-sm">
-        <span className="text-mist">Stagione</span>
-        <select value={seasonKey} onChange={(e) => changeSeason(e.target.value)} className="field text-base">
-          {seasons.map((season) => (
-            <option key={season.key} value={season.key}>
-              {season.label}
-            </option>
-          ))}
-        </select>
-      </label>
-      <label className="grid gap-1.5 text-sm">
-        <span className="text-mist">Auto</span>
-        <select
-          value={value ?? ""}
-          onChange={(e) => onChange(e.target.value ? Number(e.target.value) : null)}
-          className="field min-w-72 text-base"
-        >
-          <option value="">Scegli un'auto…</option>
-          {CLASS_ORDER.map((carClass) => {
-            const entries = cars
-              .filter((car) => car.class === carClass)
-              .flatMap((car) => {
-                const version = seasonKey ? versionIn(car, seasonKey) : undefined;
-                return version ? [{ car, version }] : [];
-              });
-            if (entries.length === 0) return null;
-            return (
-              <optgroup key={carClass} label={CLASS_LABEL[carClass]}>
-                {entries.map(({ car, version }) => (
-                  <option key={version.id} value={version.id}>
-                    {car.manufacturer} {versionModel(car, version)}
-                  </option>
-                ))}
-              </optgroup>
-            );
-          })}
-        </select>
-      </label>
+      <Select
+        label="Stagione"
+        value={seasonKey}
+        onChange={changeSeason}
+        options={seasons.map((season) => ({ value: season.key, label: season.label }))}
+      />
+      <Select
+        label="Auto"
+        placeholder="Scegli un'auto…"
+        value={value}
+        onChange={onChange}
+        className="min-w-72"
+        groups={CLASS_ORDER.flatMap((carClass) => {
+          const options = cars
+            .filter((car) => car.class === carClass)
+            .flatMap((car) => {
+              const version = seasonKey ? versionIn(car, seasonKey) : undefined;
+              return version ? [{ value: version.id, label: `${car.manufacturer} ${versionModel(car, version)}` }] : [];
+            });
+          return options.length > 0 ? [{ key: carClass, label: <ClassChip carClass={carClass} />, options }] : [];
+        })}
+      />
     </>
   );
 }

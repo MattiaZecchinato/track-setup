@@ -2,7 +2,8 @@ import { useState, type Ref } from "react";
 import { Link, type To } from "react-router-dom";
 
 type Props = {
-  slug: string;
+  // Nome del file del tracciato in public/tracks: il circuito, o circuito.layout per i layout non principali
+  asset: string;
   name: string;
   className?: string;
   // Con `to` l'immagine apre la vista 3D e mantiene le proporzioni del disegno, da cui parte la transizione
@@ -12,12 +13,15 @@ type Props = {
 };
 
 // Le immagini sono statiche in public/tracks (npm run tracks:images); non tutti i circuiti ce l'hanno
-export default function TrackImage({ slug, name, className = "", to, onIntent, ref }: Props) {
+export default function TrackImage({ asset, name, className = "", to, onIntent, ref }: Props) {
   const [missing, setMissing] = useState(false);
 
   if (missing) {
     return (
-      <div className={`grid place-items-center border border-dashed border-line text-sm text-mist ${className}`}>
+      // Nella pagina del circuito il className regola solo l'altezza massima: il riquadro prende le proporzioni da sé
+      <div
+        className={`grid place-items-center border border-dashed border-line text-sm text-mist ${to ? "aspect-[4/3] w-full" : ""} ${className}`}
+      >
         Tracciato non ancora disponibile
       </div>
     );
@@ -26,7 +30,7 @@ export default function TrackImage({ slug, name, className = "", to, onIntent, r
   const image = (
     <img
       ref={ref}
-      src={`/tracks/${slug}.svg`}
+      src={`/tracks/${asset}.svg`}
       alt={`Tracciato di ${name}`}
       onError={() => setMissing(true)}
       className={to ? `max-w-full ${className}` : `w-full object-contain ${className}`}

@@ -2,6 +2,7 @@ import { useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import QueryStatus from "../components/QueryStatus";
+import Select from "../components/Select";
 import TrackImage from "../components/TrackImage";
 import CarSelect from "../components/track/CarSelect";
 import CornersTable from "../components/track/CornersTable";
@@ -27,12 +28,14 @@ export default function TrackDetailPage() {
   const viewerOpen = searchParams.get("vista") === "3d";
   // Aperta dalla pagina si torna indietro nella cronologia; da link diretto ("default") si toglie il parametro
   const closeViewer = () => (location.key === "default" ? setSearchParams({}, { replace: true }) : navigate(-1));
-  const preloadViewer = () => {
-    void queryClient.prefetchQuery({ queryKey: ["track-model", slug], queryFn: () => api.trackModel(slug), staleTime: Infinity });
-    preloadTrackScene();
-  };
 
   const layout = track.data?.layouts.find((l) => l.id === layoutId) ?? track.data?.layouts[0];
+  // File del tracciato (2D e 3D) del layout scelto: il principale ha il nome del circuito
+  const asset = layout && !layout.isDefault ? `${slug}.${layout.slug}` : slug;
+  const preloadViewer = () => {
+    void queryClient.prefetchQuery({ queryKey: ["track-model", asset], queryFn: () => api.trackModel(asset), staleTime: Infinity });
+    preloadTrackScene();
+  };
   const ready = layout != null && carVersionId != null;
   const refs = useQuery({
     queryKey: ["corner-refs", layout?.id, carVersionId],
@@ -83,8 +86,10 @@ export default function TrackDetailPage() {
           </dl>
         </div>
         <TrackImage
+          // Cambiando layout cambia il file: la chiave azzera lo stato "immagine mancante"
+          key={asset}
           ref={imageRef}
-          slug={track.data.slug}
+          asset={asset}
           name={track.data.name}
           to={{ search: "?vista=3d" }}
           onIntent={preloadViewer}
@@ -95,7 +100,7 @@ export default function TrackDetailPage() {
       {layout && (
         <TrackViewer
           open={viewerOpen}
-          slug={track.data.slug}
+          asset={asset}
           name={track.data.name}
           layout={layout}
           originRef={imageRef}
@@ -105,16 +110,12 @@ export default function TrackDetailPage() {
 
       <div className="mt-12 flex flex-wrap items-end gap-6 border-y border-line py-6">
         {track.data.layouts.length > 1 && (
-          <label className="grid gap-1.5 text-sm">
-            <span className="text-mist">Layout</span>
-            <select value={layout?.id} onChange={(e) => setLayoutId(Number(e.target.value))} className="field">
-              {track.data.layouts.map((l) => (
-                <option key={l.id} value={l.id}>
-                  {l.name}
-                </option>
-              ))}
-            </select>
-          </label>
+          <Select
+            label="Layout"
+            value={layout?.id}
+            onChange={setLayoutId}
+            options={track.data.layouts.map((l) => ({ value: l.id, label: l.name }))}
+          />
         )}
         {cars.data ? <CarSelect cars={cars.data} value={carVersionId} onChange={setCarVersionId} /> : <QueryStatus query={cars} />}
       </div>

@@ -3,7 +3,8 @@
 
 export type LonLat = [number, number];
 export type TrackLine = {
-  slug: string;
+  // Nome dei file in web/public/tracks: "bahrain" per il layout principale, "bahrain.outer" per gli altri
+  asset: string;
   coords: LonLat[];
   source: string;
   // Solo per i circuiti F1: contorno di cronometraggio sovrapposto alla nostra linea
@@ -55,8 +56,9 @@ export type F1Circuit = {
 
 type OsmTrack =
   | {
-      // Vie candidate da Overpass: le raceway dell'area
-      query: string;
+      // Vie candidate: le raceway del riquadro [sud, ovest, nord, est], eventualmente solo con quel nome,
+      // più altre vie per id (un bypass che non è raceway o ha un altro nome)
+      area: { bbox: [number, number, number, number]; name?: string; add?: number[] };
       // Vie da non usare mai (corsia box, varianti corte...): id OSM
       exclude?: number[];
       // Punti di passaggio [lon, lat] nel verso di gara: il primo è la linea del traguardo.
@@ -64,22 +66,153 @@ type OsmTrack =
       via: LonLat[];
     }
   | {
-      // Relazione OSM del giro (route=raceway): ha i tratti del giro e il nodo del traguardo
+      // Relazione OSM del giro: ha i tratti del giro e a volte il nodo del traguardo
       relation: number;
+      // Tratti da togliere (chicane saltate) o da aggiungere (la strada che le salta): id OSM
+      exclude?: number[];
+      add?: number[];
+      // Traguardo, se la relazione non ha il nodo start-finish
+      start?: LonLat;
       // Punti di passaggio dopo il traguardo, nel verso di gara
       via: LonLat[];
     };
 
-// Circuiti che bacinger non ha: linea da OpenStreetMap (ODbL).
-// Traguardo: non è mappato in OSM, si usa la metà della corsia box lungo il rettilineo principale (approssimato).
+// Circuiti e layout che bacinger non ha: linea da OpenStreetMap (ODbL). Chiave = asset (vedi TrackLine).
+// Traguardo: dove OSM non lo mappa si usa la metà della corsia box lungo il rettilineo (approssimato);
+// le varianti dei circuiti F1 usano quello del layout principale, già allineato al cronometraggio.
 export const OSM_TRACKS: Record<string, OsmTrack> = {
   // Metà del giro è su strade pubbliche: la relazione "Circuit des 24 Heures du Mans" le collega e ha il traguardo
   "le-mans": {
     relation: 2126739,
     via: [[0.2430, 47.9145]], // Virage de Mulsanne
   },
+  // Senza le due chicane delle Hunaudières: al loro posto il tratto dritto della D338
+  "le-mans.mulsanne": {
+    relation: 2126739,
+    exclude: [34405892, 1358131505, 256130501],
+    add: [159588886, 159588885],
+    via: [[0.2430, 47.9145]],
+  },
+  // School: dopo la T1 taglia verso Bishop Bend
+  "sebring.school": {
+    area: { bbox: [27.44, -81.37, 27.47, -81.33] },
+    exclude: [1041893718, 1041888710, 1041893719],
+    via: [
+      [-81.35268, 27.45012],
+      [-81.3484, 27.4534], // raccordo verso Bishop Bend
+    ],
+  },
+  // Classic: senza la chicane Dunlop, che il bypass salta
+  "fuji.classic": {
+    area: { bbox: [35.355, 138.91, 35.385, 138.945], name: "Fuji Speedway", add: [196123181] },
+    via: [
+      [138.92765, 35.37235],
+      [138.92337, 35.365], // bypass della chicane
+    ],
+  },
+  "bahrain.outer": {
+    area: { bbox: [26.02, 50.5, 26.045, 50.525] },
+    exclude: [187123422], // corsia box
+    via: [
+      [50.51045, 26.03059],
+      [50.5186, 26.032], // Outer Circuit
+    ],
+  },
+  "bahrain.endurance": {
+    area: { bbox: [26.02, 50.5, 26.045, 50.525] },
+    exclude: [187123422],
+    via: [
+      [50.51045, 26.03059],
+      [50.5186, 26.032], // Outer Circuit
+      [50.5174, 26.0309], // raccordo Endurance
+      [50.5133, 26.0315], // tornante del misto
+    ],
+  },
+  "bahrain.paddock": {
+    area: { bbox: [26.02, 50.5, 26.045, 50.525] },
+    exclude: [187123422],
+    via: [
+      [50.51045, 26.03059],
+      [50.5131, 26.0359], // Paddock Layout
+    ],
+  },
+  // National: dopo la T6 il raccordo "Short Course 1" porta alla T12
+  "cota.national": {
+    area: { bbox: [30.125, -97.645, 30.142, -97.625] },
+    exclude: [514836373, 1382286273, 514845765, 1571489344, 1571489345, 1434351310],
+    via: [
+      [-97.64219, 30.13348],
+      [-97.6345, 30.1343], // T4
+      [-97.6331, 30.137], // Short Course 1
+    ],
+  },
+  // Curva Grande: dritti dal rettifilo, senza la Variante del Rettifilo
+  "monza.curva-grande": {
+    area: { bbox: [45.605, 9.27, 45.64, 9.305] },
+    // Sopraelevata, Junior, Pirelli e corsie box: tracciati staccati o paralleli
+    exclude: [
+      19982933, 19983025, 34404638, 34404709, 34404729, 34404730, 34405200, 38168747, 193475050, 231256008,
+      231256009, 231262585, 725687994, 725687995, 1313097098, 1313098145, 1313098146, 1443867790, 1443867791,
+    ],
+    via: [
+      [9.2808, 45.6163],
+      [9.28198, 45.62533], // tratto dritto al posto della variante
+      [9.28567, 45.62151], // Variante Ascari
+    ],
+  },
+  // Short: dopo la T2 il raccordo taglia fino al tratto finale (3,69 km come i 3,701 del gioco; l'altro raccordo fa 7,9)
+  "lusail.short": {
+    area: { bbox: [25.478, 51.44, 25.5, 51.465] },
+    // Corsie box, long lap MotoGP, kart
+    exclude: [196193732, 1004121313, 1004121314, 1037707300, 1299064755, 1316259420, 1436426769],
+    via: [
+      [51.4509, 25.48708],
+      [51.451, 25.4915], // raccordo
+    ],
+  },
+  // International: il tracciato OSM omonimo (Abbey, The Loop, raccordo sull'Hangar Straight)
+  "silverstone.international": {
+    relation: 51162,
+    start: [-1.0233, 52.0684],
+    via: [
+      [-1.0124, 52.0716], // The Loop
+      [-1.0175, 52.0624], // Stowe
+    ],
+  },
+  // National: Copse, Maggotts, Becketts, poi il raccordo verso Wellington Straight; traguardo sul rettilineo National
+  "silverstone.national": {
+    area: { bbox: [52.06, -1.035, 52.085, -1.005] },
+    // Corsie box National e International, Stowe Circuit, Priory/Bridge (vecchio tracciato), area kart
+    exclude: [
+      169851260, 227310197, 227339144, 227339145, 227339146, 227838385, 227902927, 227912189, 259160214, 259160215,
+      259160216, 259160218, 259160219, 892391587, 1430385980, 1526452833,
+    ],
+    via: [
+      [-1.014, 52.0787],
+      [-1.0096, 52.0736], // Maggotts
+      [-1.0135, 52.0749], // Wellington Straight
+      [-1.021, 52.0758], // Luffield
+    ],
+  },
+  // Cittadino: strade normali, tenute insieme dalla relazione "Long Beach Grand Prix Course" (ruoli forward/backward).
+  // Traguardo a metà del rettilineo su Shoreline Drive, tra il tornante e la svolta in Aquarium Way (approssimato)
+  "long-beach": {
+    relation: 18052024,
+    start: [-118.18916, 33.76178],
+    via: [[-118.19458, 33.76373]], // ingresso in Aquarium Way
+  },
+  "road-atlanta": {
+    area: { bbox: [34.135, -83.83, 34.16, -83.8] },
+    // Corsie box, varianti Club e Short Course
+    exclude: [109915844, 1076890519, 396643996, 396644002, 109915840, 109915843],
+    via: [
+      [-83.81311, 34.14959],
+      [-83.8158, 34.1425], // The Esses
+      [-83.817, 34.1378], // anello in basso
+    ],
+  },
   sebring: {
-    query: `[out:json][timeout:90];way["highway"="raceway"](27.44,-81.37,27.47,-81.33);out geom;`,
+    area: { bbox: [27.44, -81.37, 27.47, -81.33] },
     // Corsia box: corre a pochi metri dal rettilineo e il traguardo ci si aggancerebbe
     exclude: [1041893718, 1041888710, 1041893719],
     via: [
@@ -95,7 +228,7 @@ export const OSM_TRACKS: Record<string, OsmTrack> = {
   },
   fuji: {
     // Il circuito GP è un'unica via chiusa: prenderla per nome esclude il bypass della chicane Dunlop
-    query: `[out:json][timeout:90];way["highway"="raceway"]["name"="Fuji Speedway"](35.355,138.91,35.385,138.945);out geom;`,
+    area: { bbox: [35.355, 138.91, 35.385, 138.945], name: "Fuji Speedway" },
     via: [
       [138.92765, 35.37235],
       [138.9238, 35.3655], // chicane Dunlop
@@ -103,7 +236,7 @@ export const OSM_TRACKS: Record<string, OsmTrack> = {
   },
   // Road Course (3,56 miglia): tri-ovale, campo interno, sopraelevata 1-2, Le Mans Chicane sul rettilineo opposto
   daytona: {
-    query: `[out:json][timeout:90];way["highway"="raceway"](29.175,-81.08,29.195,-81.06);out geom;`,
+    area: { bbox: [29.175, -81.08, 29.195, -81.06] },
     // Corsie box (ovale e road course)
     exclude: [352067003, 198465568, 198465570],
     via: [
@@ -117,7 +250,7 @@ export const OSM_TRACKS: Record<string, OsmTrack> = {
     ],
   },
   "laguna-seca": {
-    query: `[out:json][timeout:90];way["highway"="raceway"](36.578,-121.76,36.592,-121.745);out geom;`,
+    area: { bbox: [36.578, -121.76, 36.592, -121.745] },
     exclude: [109859349], // corsia box
     via: [
       [-121.75666, 36.58624],
@@ -137,10 +270,11 @@ type OsmWay = {
   tags?: Record<string, string>;
 };
 
-// Overpass pubblico è spesso saturo: si riprova alternando i server, con attese crescenti
-export async function overpass<T = { elements: OsmWay[] }>(query: string): Promise<T> {
+// Overpass pubblico è spesso saturo: si riprova alternando i server, con attese crescenti.
+// A volte risponde 200 con un errore al posto dei dati ("remark"): conta come fallimento
+export async function overpass<T = { elements: OsmWay[] }>(query: string, attempts = 8): Promise<T> {
   let lastError = "";
-  for (let attempt = 0; attempt < 8; attempt++) {
+  for (let attempt = 0; attempt < attempts; attempt++) {
     const server = OVERPASS_SERVERS[attempt % OVERPASS_SERVERS.length];
     try {
       const res = await fetch(server, {
@@ -149,21 +283,76 @@ export async function overpass<T = { elements: OsmWay[] }>(query: string): Promi
         body: new URLSearchParams({ data: query }),
         signal: AbortSignal.timeout(150_000),
       });
-      const text = await res.text();
-      if (res.ok && text.startsWith("{")) return JSON.parse(text) as T;
-      lastError = `${server}: ${res.status}`;
+      const text = (await res.text()).trimStart();
+      const body = res.ok && text.startsWith("{") ? (JSON.parse(text) as { remark?: string }) : null;
+      if (body && !body.remark?.includes("error")) return body as T;
+      lastError = `${server}: ${res.status}${body?.remark ? ` ${body.remark.slice(0, 80)}` : ""}`;
     } catch (error) {
       lastError = `${server}: ${(error as Error).message}`;
     }
-    await new Promise((resolve) => setTimeout(resolve, 4000 * (attempt + 1)));
+    if (attempt < attempts - 1) await new Promise((resolve) => setTimeout(resolve, 4000 * (attempt + 1)));
   }
   throw new Error(`Overpass non risponde (${lastError})`);
 }
 
-// only vuoto = tutti
+// Le varianti dello stesso circuito chiedono la stessa area: una richiesta sola
+const areaCache = new Map<string, Promise<OsmWay[]>>();
+
+function fetchArea(area: { bbox: [number, number, number, number]; name?: string; add?: number[] }): Promise<OsmWay[]> {
+  const key = JSON.stringify(area);
+  if (!areaCache.has(key)) areaCache.set(key, loadArea(area));
+  return areaCache.get(key)!;
+}
+
+async function loadArea({ bbox, name, add = [] }: { bbox: [number, number, number, number]; name?: string; add?: number[] }) {
+  const [s, w, n, e] = bbox;
+  let ways: OsmWay[];
+  try {
+    const nameFilter = name ? `["name"="${name}"]` : "";
+    const { elements } = await overpass(`[out:json][timeout:90];way["highway"="raceway"]${nameFilter}(${s},${w},${n},${e});out geom;`, 2);
+    ways = elements.filter((el) => el.type === "way");
+  } catch (error) {
+    // Per riquadri di pochi km l'API principale di OSM risponde sempre (limite: 50.000 nodi)
+    console.warn(`  Overpass non disponibile (${(error as Error).message}), uso l'API principale di OSM`);
+    ways = (await fetchMap(bbox)).filter((way) => way.tags?.highway === "raceway" && (!name || way.tags.name === name));
+  }
+  return [...ways, ...(await Promise.all(add.map(fetchWay)))];
+}
+
+async function fetchMap([s, w, n, e]: [number, number, number, number]): Promise<OsmWay[]> {
+  const url = `https://api.openstreetmap.org/api/0.6/map.json?bbox=${w},${s},${e},${n}`;
+  const res = await fetch(url, { headers: { "User-Agent": USER_AGENT } });
+  if (!res.ok) throw new Error(`OSM: errore ${res.status} da ${url}`);
+  const { elements } = (await res.json()) as {
+    elements: ({ type: "node"; id: number; lat: number; lon: number } | { type: "way" | "relation"; id: number; nodes?: number[]; tags?: Record<string, string> })[];
+  };
+  const nodes = new Map(elements.flatMap((el) => (el.type === "node" ? [[el.id, el] as const] : [])));
+  return elements.flatMap((el): OsmWay[] => {
+    if (el.type !== "way" || !el.nodes?.every((id) => nodes.has(id))) return [];
+    return [{ type: "way", id: el.id, nodes: el.nodes, tags: el.tags, geometry: el.nodes.map((id) => nodes.get(id)!) }];
+  });
+}
+
+// Layout che nei dati disponibili hanno lo stesso tracciato del principale (versioni WEC/ELMS dello stesso
+// circuito, probabilmente diverse per box o traguardo): riusano il suo disegno. Chiave e valore sono asset
+export const LAYOUT_ALIASES: Record<string, string> = {
+  "spa.endurance": "spa",
+  "spa.elms": "spa",
+  "imola.elms": "imola",
+  "portimao.elms": "portimao",
+  "silverstone.wec": "silverstone",
+};
+
 export async function loadTrackLines(only: string[] = []): Promise<TrackLine[]> {
-  const wanted = (slug: string) => only.length === 0 || only.includes(slug);
   const lines: TrackLine[] = [];
+  for await (const line of trackLines(only)) lines.push(line);
+  return lines;
+}
+
+// Un tracciato alla volta, appena pronto: se una fonte cade, quelli già fatti restano.
+// only vuoto = tutti; altrimenti gli asset richiesti
+export async function* trackLines(only: string[] = []): AsyncGenerator<TrackLine> {
+  const wanted = (asset: string) => only.length === 0 || only.includes(asset);
 
   const res = await fetch(BACINGER_URL);
   if (!res.ok) throw new Error(`Download fallito (${res.status}) da ${BACINGER_URL}`);
@@ -191,28 +380,42 @@ export async function loadTrackLines(only: string[] = []): Promise<TrackLine[]> 
         console.warn(`! ${slug}: il contorno F1 non combacia (scarto medio ${Math.round(fit.error)} m), resta la partenza di bacinger`);
       }
     }
-    lines.push({ slug, coords, source: "Tracciato: bacinger/f1-circuits (MIT)", f1 });
+    yield { asset: slug, coords, source: "Tracciato: bacinger/f1-circuits (MIT)", f1 };
   }
 
-  for (const [slug, track] of Object.entries(OSM_TRACKS)) {
-    if (!wanted(slug)) continue;
+  for (const [asset, track] of Object.entries(OSM_TRACKS)) {
+    if (!wanted(asset)) continue;
     let coords: LonLat[];
     if ("relation" in track) {
       const { ways, startFinish } = await fetchRelation(track.relation);
-      if (!startFinish) throw new Error(`${slug}: la relazione ${track.relation} non ha il nodo start-finish`);
-      coords = routeLoop(ways, [startFinish, ...track.via]);
+      const start = track.start ?? startFinish;
+      if (!start) throw new Error(`${asset}: la relazione ${track.relation} non ha il nodo start-finish, serve start`);
+      const added = await Promise.all((track.add ?? []).map(fetchWay));
+      const lapWays = [...ways.filter((w) => !track.exclude?.includes(w.id)), ...added];
+      coords = routeLoop(lapWays, [start, ...track.via]);
     } else {
-      const { elements } = await overpass(track.query);
-      const ways = elements.filter((w) => w.type === "way" && !track.exclude?.includes(w.id));
+      const ways = (await fetchArea(track.area)).filter((w) => !track.exclude?.includes(w.id));
       coords = routeLoop(ways, track.via);
     }
-    lines.push({ slug, coords, source: "Tracciato: © OpenStreetMap contributors (ODbL)" });
+    yield { asset, coords, source: "Tracciato: © OpenStreetMap contributors (ODbL)" };
   }
-  return lines;
+}
+
+async function fetchWay(id: number): Promise<OsmWay> {
+  const url = `https://api.openstreetmap.org/api/0.6/way/${id}/full.json`;
+  const res = await fetch(url, { headers: { "User-Agent": USER_AGENT } });
+  if (!res.ok) throw new Error(`Via OSM: errore ${res.status} da ${url}`);
+  const { elements } = (await res.json()) as {
+    elements: ({ type: "node"; id: number; lat: number; lon: number } | { type: "way"; id: number; nodes: number[]; tags?: Record<string, string> })[];
+  };
+  const nodes = new Map(elements.flatMap((e) => (e.type === "node" ? [[e.id, e] as const] : [])));
+  const way = elements.find((e) => e.type === "way" && e.id === id) as { nodes: number[]; tags?: Record<string, string> };
+  return { type: "way", id, nodes: way.nodes, tags: way.tags, geometry: way.nodes.map((n) => nodes.get(n)!) };
 }
 
 // Dall'API principale di OSM, che per una relazione sola è più affidabile di Overpass.
-// Si tengono i tratti del giro (ruolo vuoto o forward): la corsia box ha ruolo pit_lane
+// Si tengono i tratti del giro (la corsia box ha ruolo pit_lane). Nelle relazioni di percorso i ruoli
+// forward/backward dicono in che verso si percorre il tratto: su un cittadino conta più del senso unico stradale
 async function fetchRelation(id: number): Promise<{ ways: OsmWay[]; startFinish: LonLat | null }> {
   const url = `https://api.openstreetmap.org/api/0.6/relation/${id}/full.json`;
   const res = await fetch(url, { headers: { "User-Agent": USER_AGENT } });
@@ -232,10 +435,14 @@ async function fetchRelation(id: number): Promise<{ ways: OsmWay[]; startFinish:
   }
   if (!relation) throw new Error(`Relazione OSM ${id} non trovata`);
 
+  const direction: Record<string, string | undefined> = { forward: "yes", backward: "-1" };
   const lapWays = relation.members
-    .filter((m) => m.type === "way" && (m.role === "" || m.role === "forward"))
-    .map((m) => ways.get(m.ref)!)
-    .map((w): OsmWay => ({ type: "way", id: w.id, nodes: w.nodes, tags: w.tags, geometry: w.nodes.map((n) => nodes.get(n)!) }));
+    .filter((m) => m.type === "way" && (m.role === "" || m.role in direction))
+    .map((m): OsmWay => {
+      const w = ways.get(m.ref)!;
+      const tags = m.role in direction ? { ...w.tags, oneway: direction[m.role]! } : w.tags;
+      return { type: "way", id: w.id, nodes: w.nodes, tags, geometry: w.nodes.map((n) => nodes.get(n)!) };
+    });
   const finish = relation.members.find((m) => m.type === "node" && m.role === "start-finish");
   const finishNode = finish && nodes.get(finish.ref);
   return { ways: lapWays, startFinish: finishNode ? [finishNode.lon, finishNode.lat] : null };
@@ -357,9 +564,32 @@ function routeLoop(ways: OsmWay[], via: LonLat[]): LonLat[] {
     });
   }
 
-  const nodes = [...coord.keys()];
-  const snap = (p: LonLat) => nodes.reduce((best, n) => (distance(coord.get(n)!, p) < distance(coord.get(best)!, p) ? n : best));
-  const stops = via.map(snap);
+  // Ogni punto di passaggio diventa un nodo in più sul segmento più vicino: agganciarlo al nodo più vicino
+  // sbaglia sui rettilinei, che hanno pochi nodi e spesso una corsia box o un'altra pista accanto
+  const segments = [...links].flatMap(([from, list]) => list.map(({ to }) => [from, to] as const));
+  const stops = via.map((p, i) => {
+    let best = { from: 0, to: 0, t: 0, d: Infinity };
+    for (const [from, to] of segments) {
+      const [a, b] = [coord.get(from)!, coord.get(to)!];
+      const k = Math.cos((p[1] * Math.PI) / 180);
+      const [ax, ay, bx, by, px, py] = [a[0] * k, a[1], b[0] * k, b[1], p[0] * k, p[1]];
+      const len2 = (bx - ax) ** 2 + (by - ay) ** 2 || 1e-18;
+      const t = Math.min(1, Math.max(0, ((px - ax) * (bx - ax) + (py - ay) * (by - ay)) / len2));
+      const d = Math.hypot(ax + (bx - ax) * t - px, ay + (by - ay) * t - py);
+      if (d < best.d) best = { from, to, t, d };
+    }
+    const [a, b] = [coord.get(best.from)!, coord.get(best.to)!];
+    const id = -(i + 1);
+    coord.set(id, [a[0] + (b[0] - a[0]) * best.t, a[1] + (b[1] - a[1]) * best.t]);
+    link(best.from, id);
+    link(id, best.to);
+    // Sulle vie a doppio senso il segmento esiste anche al contrario
+    if (links.get(best.to)?.some((l) => l.to === best.from)) {
+      link(best.to, id);
+      link(id, best.from);
+    }
+    return id;
+  });
 
   const path: number[] = [];
   stops.forEach((from, i) => {
