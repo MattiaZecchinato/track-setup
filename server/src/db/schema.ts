@@ -43,9 +43,15 @@ export const users = pgTable(
     email: text("email").notNull(),
     displayName: text("display_name").notNull(),
     passwordHash: text("password_hash").notNull(),
+    // Nome con cui l'utente corre in LMU: è così che i suoi giri si riconoscono nei file dei risultati.
+    // Unico, altrimenti due account si prenderebbero gli stessi giri
+    lmuDriverName: text("lmu_driver_name"),
     ...timestamps,
   },
-  (t) => [uniqueIndex("users_email_lower_unique").on(sql`lower(${t.email})`)],
+  (t) => [
+    uniqueIndex("users_email_lower_unique").on(sql`lower(${t.email})`),
+    uniqueIndex("users_lmu_driver_name_lower_unique").on(sql`lower(${t.lmuDriverName})`),
+  ],
 );
 
 export const sessions = pgTable(
@@ -230,6 +236,10 @@ export const lapTimes = pgTable(
     topSpeedKph: real("top_speed_kph"),
     sessionType: sessionType("session_type").notNull().default("hotlap"),
     condition: trackCondition("condition").notNull().default("dry"),
+    // Numero del giro nella sessione: c'è solo per i giri importati dai risultati di LMU
+    lapNumber: smallint("lap_number"),
+    // Mescola come la scrive il gioco ("Medium"); "anteriore/posteriore" se diverse
+    tyreCompound: text("tyre_compound"),
     source: dataSource("source").notNull().default("manual"),
     gameVersion: text("game_version"),
     notes: text("notes"),
@@ -240,6 +250,11 @@ export const lapTimes = pgTable(
     index("lap_times_layout_car_version_time_idx").on(t.layoutId, t.carVersionId, t.lapTimeMs),
     index("lap_times_user_idx").on(t.userId),
     check("lap_times_positive_check", sql`${t.lapTimeMs} > 0`),
+    // Identifica un giro importato senza usare l'orario della sessione, che dipende dall'orologio di ogni PC:
+    // la stessa gara online letta dal PC di due amici dà lo stesso giro, non due
+    uniqueIndex("lap_times_imported_unique")
+      .on(t.userId, t.layoutId, t.carVersionId, t.sessionType, t.lapNumber, t.lapTimeMs)
+      .where(sql`${t.lapNumber} is not null`),
   ],
 );
 

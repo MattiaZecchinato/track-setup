@@ -1,4 +1,4 @@
-import type { CarClass, SetupKind, TrackCondition } from "./types";
+import type { CarClass, SessionType, SetupKind, TrackCondition } from "./types";
 
 export const CLASS_ORDER: CarClass[] = ["hypercar", "lmp2", "lmp3", "lmgt3", "lmgte"];
 
@@ -21,6 +21,19 @@ export const SETUP_KIND_LABEL: Record<SetupKind, string> = {
   race: "Gara",
   safe: "Stabile",
 };
+
+export const SESSION_LABEL: Record<SessionType, string> = {
+  practice: "Prove",
+  qualifying: "Qualifica",
+  race: "Gara",
+  hotlap: "Giro secco",
+};
+
+const dateTime = new Intl.DateTimeFormat("it-IT", { dateStyle: "short", timeStyle: "short" });
+
+export function formatDateTime(value: string | Date): string {
+  return dateTime.format(new Date(value));
+}
 
 const regionNames = new Intl.DisplayNames(["it"], { type: "region" });
 

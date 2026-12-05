@@ -5,6 +5,48 @@ export type TrackCondition = "dry" | "damp" | "wet";
 export type SetupKind = "qualifying" | "race" | "safe";
 export type SessionType = "practice" | "qualifying" | "race" | "hotlap";
 
+export type User = { id: string; email: string; displayName: string };
+
+export type ProfileInput = { displayName: string; lmuDriverName: string | null };
+// detectedDriverName: il nome impostato in LMU sul PC dove gira il server, se il gioco c'è
+export type Profile = ProfileInput & { email: string; detectedDriverName: string | null };
+
+// Giro dell'utente su un layout (GET /api/layouts/:id/my-laps), dal più recente
+export type MyLap = {
+  id: number;
+  carVersionId: number;
+  lapNumber: number | null;
+  lapTimeMs: number;
+  sector1Ms: number | null;
+  sector2Ms: number | null;
+  sector3Ms: number | null;
+  topSpeedKph: number | null;
+  tyreCompound: string | null;
+  sessionType: SessionType;
+  condition: TrackCondition;
+  recordedAt: string;
+};
+
+export type ImportStatus = {
+  // false = cartella dei risultati di LMU non trovata su questo PC
+  enabled: boolean;
+  resultsDir: string;
+  driverName: string | null;
+  running: boolean;
+  savedLaps: number;
+  lastRun: {
+    finishedAt: string;
+    files: number;
+    unreadableFiles: number;
+    mine: {
+      sessions: number;
+      laps: number;
+      newLaps: number;
+      unrecognized: { kind: "track" | "car"; label: string; laps: number }[];
+    } | null;
+  } | null;
+};
+
 export type Layout = {
   id: number;
   trackId: number;

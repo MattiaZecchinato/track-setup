@@ -26,12 +26,14 @@ Dopo una modifica a `server/src/db/schema.ts`: `npm run db:generate` e poi `npm 
 | `cars` | auto per classe (Hypercar, LMP2, LMP3, LMGT3, LMGTE) |
 | `corner_refs` | per curva + auto: punto di frenata, pressione, marce, velocità minima, gas |
 | `setups` | setup per auto + layout; parametri in JSON con le sezioni del file `.svm`, più il file originale |
-| `lap_times` | tempi con settori, velocità massima, condizioni, versione del gioco |
-| `users` / `sessions` | account (auth fatta in casa, da implementare) |
+| `lap_times` | tempi con settori, velocità massima, gomme, condizioni, versione del gioco; quelli importati da LMU hanno il numero del giro |
+| `users` / `sessions` | account (auth fatta in casa: password con scrypt, nel DB solo l'hash del token di sessione) |
 
 Su `corner_refs`, `setups` e `lap_times`, `user_id` nullo indica un dato di riferimento; altrimenti il dato appartiene all'utente.
 
 ## Fonti dati
+
+- Tempi sul giro: il server legge i file che LMU scrive a fine sessione in `UserData/Log/Results` (all'avvio e ogni volta che ne arriva uno nuovo) e salva i giri validi nell'account il cui nome pilota, impostato nel Profilo, compare nel file. La cartella del gioco si cambia con `LMU_DIR` nel `.env`.
 
 - Lista circuiti e auto: [lemansultimate.wiki.gg](https://lemansultimate.wiki.gg/wiki/DLC), da verificare in gioco.
 - Immagini dei circuiti: `npm run tracks:images` genera gli SVG in `web/public/tracks` da [bacinger/f1-circuits](https://github.com/bacinger/f1-circuits) (MIT). Le Mans, Sebring, Fuji, Daytona e Laguna Seca non ci sono e mostrano un segnaposto.

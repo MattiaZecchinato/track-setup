@@ -1,9 +1,16 @@
 import { existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
+import fastifyCookie from "@fastify/cookie";
 import Fastify, { type FastifyError } from "fastify";
 import { config } from "./config.js";
 import { DbNotConfiguredError } from "./db/index.js";
+import { pruneExpiredSessions } from "./lib/auth.js";
+import { startLapImport } from "./lib/lapImport.js";
+import { authRoutes } from "./routes/auth.js";
 import { carRoutes } from "./routes/cars.js";
+import { importRoutes } from "./routes/imports.js";
+import { myLapRoutes } from "./routes/myLaps.js";
+import { profileRoutes } from "./routes/profile.js";
 import { setupRoutes } from "./routes/setups.js";
 import { trackRoutes } from "./routes/tracks.js";
 
@@ -17,6 +24,11 @@ app.setErrorHandler((err: FastifyError, req, reply) => {
 });
 
 app.get("/api/health", async () => ({ ok: true, db: config.databaseUrl !== null }));
+await app.register(fastifyCookie);
+await app.register(authRoutes);
+await app.register(profileRoutes);
+await app.register(importRoutes);
+await app.register(myLapRoutes);
 await app.register(trackRoutes);
 await app.register(carRoutes);
 await app.register(setupRoutes);
@@ -36,6 +48,13 @@ try {
   await app.listen({ port: config.port, host: "0.0.0.0" });
   console.log(`Backend su http://localhost:${config.port}`);
   console.log(`DB Neon: ${config.databaseUrl ? "configurato" : "NON configurato (compila .env)"}`);
+  if (config.databaseUrl) {
+    // Solo pulizia: una sessione scaduta viene già rifiutata quando si presenta
+    const prune = () => pruneExpiredSessions().catch((err) => app.log.warn(err, "Pulizia sessioni scadute fallita"));
+    void prune();
+    setInterval(prune, 24 * 60 * 60 * 1000).unref();
+    startLapImport(app.log);
+  }
 } catch (err) {
   app.log.error(err);
   process.exit(1);

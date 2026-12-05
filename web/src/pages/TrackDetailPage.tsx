@@ -7,6 +7,7 @@ import TrackImage from "../components/TrackImage";
 import CarSelect from "../components/track/CarSelect";
 import CornersTable from "../components/track/CornersTable";
 import LapTimesTable from "../components/track/LapTimesTable";
+import MyLaps from "../components/track/MyLaps";
 import SetupList from "../components/track/SetupList";
 import TrackViewer, { preloadTrackScene } from "../components/track/TrackViewer";
 import { api } from "../lib/api";
@@ -120,6 +121,14 @@ export default function TrackDetailPage() {
         {cars.data ? <CarSelect cars={cars.data} value={carVersionId} onChange={setCarVersionId} /> : <QueryStatus query={cars} />}
       </div>
 
+      {/* Tutte le auto guidate su questo layout: non dipende dall'auto scelta sopra */}
+      {layout && cars.data && (
+        <section className="mt-12">
+          <h2 className="display mb-5 text-4xl">I miei tempi</h2>
+          <MyLaps layoutId={layout.id} cars={cars.data} />
+        </section>
+      )}
+
       {!ready ? (
         <p className="mt-10 max-w-prose text-lg text-mist">
           Scegli un'auto per vedere i punti di frenata, le marce curva per curva, i setup e i tempi su questo tracciato.
@@ -135,7 +144,7 @@ export default function TrackDetailPage() {
             {setups.data ? <SetupList setups={setups.data} /> : <QueryStatus query={setups} />}
           </section>
           <section>
-            <h2 className="display mb-5 text-4xl">Tempi</h2>
+            <h2 className="display mb-5 text-4xl">Tempi di riferimento</h2>
             {laps.data ? <LapTimesTable laps={laps.data} /> : <QueryStatus query={laps} />}
           </section>
         </div>

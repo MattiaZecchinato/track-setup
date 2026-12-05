@@ -1,12 +1,13 @@
 import { mkdir, open, readdir, rm, writeFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { inflateRawSync } from "node:zlib";
+import { config } from "../config.js";
 import type { SeedCar } from "../db/seedData.js";
 
 // L'elenco ufficiale lo dà il gioco: con LMU aperto (basta il menu principale) l'interfaccia espone un'API locale.
 // Le foto sono i render del menu dentro Bin/UI.zip: stessa inquadratura per tutte, sfondo trasparente
 const LMU_API = "http://127.0.0.1:6397/rest/race/car";
-const LMU_DIR = process.env.LMU_DIR ?? "C:/Program Files (x86)/Steam/steamapps/common/Le Mans Ultimate";
+const LMU_DIR = config.lmuDir;
 const DATA_FILE = fileURLToPath(new URL("../db/carsData.ts", import.meta.url));
 const IMAGE_OUT_DIR = fileURLToPath(new URL("../../../web/public/cars/", import.meta.url));
 // Cartella a 1000×400: FrontLarge (2000×800) pesa il triplo e nelle pagine non serve
