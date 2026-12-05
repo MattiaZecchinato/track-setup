@@ -27,7 +27,9 @@ Dopo una modifica a `server/src/db/schema.ts`: `npm run db:generate` e poi `npm 
 | `corner_refs` | per curva + auto: punto di frenata, pressione, marce, velocità minima, gas |
 | `setups` | setup per auto + layout; parametri in JSON con le sezioni del file `.svm`, più il file originale |
 | `lap_times` | tempi con settori, velocità massima, gomme, condizioni, versione del gioco; quelli importati da LMU hanno il numero del giro |
-| `users` / `sessions` | account (auth fatta in casa: password con scrypt, nel DB solo l'hash del token di sessione) |
+| `users` / `sessions` | account (auth fatta in casa: password con scrypt, nel DB solo l'hash del token di sessione, che ruota ogni 15 minuti di attività) |
+| `retired_session_tokens` | token già sostituiti: se uno torna dopo 30 secondi il cookie è stato copiato e la sessione si chiude |
+| `auth_events` | registro di accessi, tentativi falliti, uscite e sessioni chiuse, con IP, browser e nome del PC; si conserva per sempre |
 
 Su `corner_refs`, `setups` e `lap_times`, `user_id` nullo indica un dato di riferimento; altrimenti il dato appartiene all'utente.
 

@@ -7,6 +7,32 @@ export type SessionType = "practice" | "qualifying" | "race" | "hotlap";
 
 export type User = { id: string; email: string; displayName: string };
 
+// device: browser e sistema ricavati dal server ("Chrome su Windows"); host: nome del PC su cui gira il server
+export type SessionInfo = {
+  id: string;
+  createdAt: string;
+  lastSeenAt: string;
+  persistent: boolean;
+  ip: string | null;
+  host: string | null;
+  device: string;
+  current: boolean;
+};
+
+export type AuthEventType = "register" | "login" | "login_failed" | "logout" | "session_revoked" | "token_reuse";
+
+export type AuthEvent = {
+  id: number;
+  type: AuthEventType;
+  ip: string | null;
+  host: string | null;
+  device: string;
+  createdAt: string;
+  currentSession: boolean;
+};
+
+export type AuthEventsPage = { events: AuthEvent[]; hasMore: boolean };
+
 export type ProfileInput = { displayName: string; lmuDriverName: string | null };
 // detectedDriverName: il nome impostato in LMU sul PC dove gira il server, se il gioco c'è
 export type Profile = ProfileInput & { email: string; detectedDriverName: string | null };

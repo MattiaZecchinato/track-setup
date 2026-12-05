@@ -35,11 +35,14 @@ export default function AuthPage({ mode }: { mode: Mode }) {
 
   const submit = useMutation({
     mutationFn: (form: FormData) => {
-      const email = String(form.get("email"));
-      const password = String(form.get("password"));
+      const credentials = {
+        email: String(form.get("email")),
+        password: String(form.get("password")),
+        remember: form.get("remember") === "on",
+      };
       return mode === "login"
-        ? api.login({ email, password })
-        : api.register({ email, password, displayName: String(form.get("displayName")) });
+        ? api.login(credentials)
+        : api.register({ ...credentials, displayName: String(form.get("displayName")) });
     },
     onSuccess: ({ user }) => setUser(user),
   });
@@ -67,6 +70,12 @@ export default function AuthPage({ mode }: { mode: Mode }) {
           maxLength={200}
           hint={mode === "register" ? "Almeno 8 caratteri" : undefined}
         />
+        <label className="flex min-h-11 items-center gap-3 text-sm">
+          <input type="checkbox" name="remember" className="size-4 accent-signal" />
+          <span>
+            Ricordami <span className="text-mist">— resti dentro anche dopo aver chiuso il browser</span>
+          </span>
+        </label>
         {submit.isError && (
           <p role="alert" className="border-l-2 border-signal bg-night px-4 py-3 text-sm">
             {submit.error.message}

@@ -4,13 +4,14 @@ import fastifyCookie from "@fastify/cookie";
 import Fastify, { type FastifyError } from "fastify";
 import { config } from "./config.js";
 import { DbNotConfiguredError } from "./db/index.js";
-import { pruneExpiredSessions } from "./lib/auth.js";
+import { pruneExpiredSessions, registerSessionHook } from "./lib/auth.js";
 import { startLapImport } from "./lib/lapImport.js";
 import { authRoutes } from "./routes/auth.js";
 import { carRoutes } from "./routes/cars.js";
 import { importRoutes } from "./routes/imports.js";
 import { myLapRoutes } from "./routes/myLaps.js";
 import { profileRoutes } from "./routes/profile.js";
+import { sessionRoutes } from "./routes/sessions.js";
 import { setupRoutes } from "./routes/setups.js";
 import { trackRoutes } from "./routes/tracks.js";
 
@@ -25,7 +26,9 @@ app.setErrorHandler((err: FastifyError, req, reply) => {
 
 app.get("/api/health", async () => ({ ok: true, db: config.databaseUrl !== null }));
 await app.register(fastifyCookie);
+registerSessionHook(app);
 await app.register(authRoutes);
+await app.register(sessionRoutes);
 await app.register(profileRoutes);
 await app.register(importRoutes);
 await app.register(myLapRoutes);

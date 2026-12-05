@@ -57,15 +57,64 @@ export const users = pgTable(
 export const sessions = pgTable(
   "sessions",
   {
-    // Hash del token: quello in chiaro esiste solo nel cookie, un dump del DB non basta a rubare sessioni
+    // Identificativo stabile della sessione: il token invece cambia a ogni rotazione
     id: text("id").primaryKey(),
     userId: uuid("user_id")
       .notNull()
       .references(() => users.id, { onDelete: "cascade" }),
+    // Hash del token attuale: quello in chiaro esiste solo nel cookie, un dump del DB non basta a rubare sessioni
+    tokenHash: text("token_hash").notNull().unique(),
+    tokenRotatedAt: timestamp("token_rotated_at", { withTimezone: true }).notNull().defaultNow(),
+    lastSeenAt: timestamp("last_seen_at", { withTimezone: true }).notNull().defaultNow(),
+    // "Ricordami": cookie che sopravvive alla chiusura del browser e scadenza più lunga
+    persistent: boolean("persistent").notNull().default(false),
+    // Da dove è stato fatto l'accesso; host = nome del PC su cui gira il server
+    ip: text("ip"),
+    userAgent: text("user_agent"),
+    host: text("host"),
     expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [index("sessions_user_idx").on(t.userId)],
+);
+
+// Token già sostituiti dalla rotazione. Se uno torna dopo il periodo di tolleranza qualcuno ha una copia
+// del cookie: la sessione viene chiusa per tutti, anche per chi l'ha rubata
+export const retiredSessionTokens = pgTable("retired_session_tokens", {
+  tokenHash: text("token_hash").primaryKey(),
+  sessionId: text("session_id")
+    .notNull()
+    .references(() => sessions.id, { onDelete: "cascade" }),
+  retiredAt: timestamp("retired_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const authEventType = pgEnum("auth_event_type", [
+  "register",
+  "login",
+  "login_failed",
+  "logout",
+  "session_revoked",
+  "token_reuse",
+]);
+
+// Registro di ogni evento di accesso, conservato per sempre (scelta dell'utente)
+export const authEvents = pgTable(
+  "auth_events",
+  {
+    id: serial("id").primaryKey(),
+    // null = tentativo di accesso con un'email che non ha un account
+    userId: uuid("user_id").references(() => users.id, { onDelete: "cascade" }),
+    // Senza vincolo: la sessione sparisce all'uscita, l'evento resta
+    sessionId: text("session_id"),
+    type: authEventType("type").notNull(),
+    // Solo per gli accessi falliti: l'email che è stata provata
+    email: text("email"),
+    ip: text("ip"),
+    userAgent: text("user_agent"),
+    host: text("host"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("auth_events_user_created_idx").on(t.userId, t.createdAt)],
 );
 
 // ---------- Catalogo (circuiti, layout, curve, auto)

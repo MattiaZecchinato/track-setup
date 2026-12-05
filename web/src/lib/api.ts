@@ -1,4 +1,5 @@
 import type {
+  AuthEventsPage,
   Car,
   CornerRef,
   ImportStatus,
@@ -6,6 +7,7 @@ import type {
   MyLap,
   Profile,
   ProfileInput,
+  SessionInfo,
   Setup,
   Track,
   TrackDetail,
@@ -14,17 +16,28 @@ import type {
 } from "./types";
 
 type AuthResponse = { user: User | null };
+type Credentials = { email: string; password: string; remember: boolean };
+
+// Lo stato HTTP serve a chi gestisce gli errori: un 401 vuol dire che la sessione non c'è più
+export class ApiError extends Error {
+  constructor(
+    message: string,
+    public status: number,
+  ) {
+    super(message);
+  }
+}
 
 async function getJson<T>(url: string, init?: RequestInit): Promise<T> {
   const res = await fetch(url, init);
   if (!res.ok) {
     const body = (await res.json().catch(() => null)) as { error?: string } | null;
-    throw new Error(body?.error ?? `Errore ${res.status} da ${url}`);
+    throw new ApiError(body?.error ?? `Errore ${res.status} da ${url}`, res.status);
   }
   return res.json() as Promise<T>;
 }
 
-const sendJson = <T>(method: "POST" | "PUT", url: string, body?: unknown) =>
+const sendJson = <T>(method: "POST" | "PUT" | "DELETE", url: string, body?: unknown) =>
   getJson<T>(url, {
     method,
     headers: body === undefined ? undefined : { "Content-Type": "application/json" },
@@ -44,9 +57,13 @@ export const api = {
   lapTimes: (layoutId: number, carVersionId: number) =>
     getJson<LapTime[]>(`/api/lap-times?layoutId=${layoutId}&carVersionId=${carVersionId}`),
   me: () => getJson<AuthResponse>("/api/auth/me"),
-  login: (body: { email: string; password: string }) => sendJson<AuthResponse>("POST", "/api/auth/login", body),
-  register: (body: { email: string; password: string; displayName: string }) =>
-    sendJson<AuthResponse>("POST", "/api/auth/register", body),
+  login: (body: Credentials) => sendJson<AuthResponse>("POST", "/api/auth/login", body),
+  register: (body: Credentials & { displayName: string }) => sendJson<AuthResponse>("POST", "/api/auth/register", body),
+  sessions: () => getJson<SessionInfo[]>("/api/auth/sessions"),
+  closeSession: (id: string) => sendJson<{ closed: number }>("DELETE", `/api/auth/sessions/${encodeURIComponent(id)}`),
+  closeOtherSessions: () => sendJson<{ closed: number }>("POST", "/api/auth/sessions/close-others"),
+  authEvents: (before?: number) =>
+    getJson<AuthEventsPage>(before ? `/api/auth/events?before=${before}` : "/api/auth/events"),
   logout: () => sendJson<{ ok: true }>("POST", "/api/auth/logout"),
   profile: () => getJson<Profile>("/api/profile"),
   saveProfile: (body: ProfileInput) => sendJson<Omit<Profile, "detectedDriverName">>("PUT", "/api/profile", body),

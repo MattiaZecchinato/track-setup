@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, type ChangeEvent, type FormEvent } from "react";
+import AccountSecurity from "../components/AccountSecurity";
 import ImportPanel, { IMPORTS_KEY } from "../components/ImportPanel";
 import QueryStatus from "../components/QueryStatus";
 import TextField from "../components/TextField";
@@ -110,10 +111,16 @@ function ProfileForm({ profile }: { profile: Profile }) {
 export default function ProfilePage() {
   const profile = useQuery({ queryKey: PROFILE_KEY, queryFn: api.profile });
   return (
-    <div className="max-w-xl">
-      <h1 className="display text-6xl sm:text-7xl">Profilo</h1>
-      <div className="mt-8">{profile.data ? <ProfileForm profile={profile.data} /> : <QueryStatus query={profile} />}</div>
-      <ImportPanel />
-    </div>
+    <>
+      <div className="max-w-xl">
+        <h1 className="display text-6xl sm:text-7xl">Profilo</h1>
+        <div className="mt-8">{profile.data ? <ProfileForm profile={profile.data} /> : <QueryStatus query={profile} />}</div>
+        <ImportPanel />
+      </div>
+      {/* Più largo del modulo: l'elenco degli accessi ha quattro colonne */}
+      <div className="max-w-4xl">
+        <AccountSecurity />
+      </div>
+    </>
   );
 }
